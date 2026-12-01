@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.joker.coolmall.core.ui.component.refresh
 
 import androidx.compose.animation.AnimatedContent
@@ -30,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.joker.coolmall.core.common.base.state.LoadMoreState
 import com.joker.coolmall.core.designsystem.theme.SpaceHorizontalMedium
 import com.joker.coolmall.core.designsystem.theme.SpaceHorizontalXXLarge
@@ -61,25 +64,27 @@ fun RefreshContent(
     onLoadMore: () -> Unit,
     shouldTriggerLoadMore: (lastIndex: Int, totalCount: Int) -> Boolean,
     gridContent: LazyStaggeredGridScope.() -> Unit,
-    content: LazyListScope.() -> Unit
+    content: LazyListScope.() -> Unit,
 ) {
     AnimatedContent(
         targetState = isGrid,
         transitionSpec = {
-            (fadeIn(animationSpec = tween(300, easing = LinearEasing)) +
+            (
+                fadeIn(animationSpec = tween(300, easing = LinearEasing)) +
                     scaleIn(
                         initialScale = 0.92f,
-                        animationSpec = tween(300, easing = LinearEasing)
-                    ))
+                        animationSpec = tween(300, easing = LinearEasing),
+                    )
+                )
                 .togetherWith(
                     fadeOut(animationSpec = tween(300, easing = LinearEasing)) +
-                            scaleOut(
-                                targetScale = 0.92f,
-                                animationSpec = tween(300, easing = LinearEasing)
-                            )
+                        scaleOut(
+                            targetScale = 0.92f,
+                            animationSpec = tween(300, easing = LinearEasing),
+                        ),
                 )
         },
-        label = "layout_switch_animation"
+        label = "layout_switch_animation",
     ) { targetIsGrid ->
         if (targetIsGrid) {
             RefreshGridContent(
@@ -87,7 +92,7 @@ fun RefreshContent(
                 loadMoreState = loadMoreState,
                 onLoadMore = onLoadMore,
                 shouldTriggerLoadMore = shouldTriggerLoadMore,
-                content = gridContent
+                content = gridContent,
             )
         } else {
             RefreshListContent(
@@ -95,7 +100,7 @@ fun RefreshContent(
                 loadMoreState = loadMoreState,
                 onLoadMore = onLoadMore,
                 shouldTriggerLoadMore = shouldTriggerLoadMore,
-                content = content
+                content = content,
             )
         }
     }
@@ -117,7 +122,7 @@ private fun RefreshListContent(
     loadMoreState: LoadMoreState,
     onLoadMore: () -> Unit,
     shouldTriggerLoadMore: (lastIndex: Int, totalCount: Int) -> Boolean,
-    content: LazyListScope.() -> Unit
+    content: LazyListScope.() -> Unit,
 ) {
     val actualListState = listState ?: rememberLazyListState()
     val currentOnLoadMore by rememberUpdatedState(onLoadMore)
@@ -127,9 +132,11 @@ private fun RefreshListContent(
             if (lastVisibleItem != null) {
                 shouldTriggerLoadMore(
                     lastVisibleItem.index,
-                    actualListState.layoutInfo.totalItemsCount
+                    actualListState.layoutInfo.totalItemsCount,
                 )
-            } else false
+            } else {
+                false
+            }
         }
     }
 
@@ -144,7 +151,7 @@ private fun RefreshListContent(
         state = actualListState,
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = SpaceHorizontalMedium)
+            .padding(horizontal = SpaceHorizontalMedium),
     ) {
         item { Spacer(modifier = Modifier) }
         content()
@@ -152,7 +159,7 @@ private fun RefreshListContent(
             LoadMore(
                 modifier = Modifier.padding(horizontal = SpaceHorizontalXXLarge),
                 state = loadMoreState,
-                onRetry = currentOnLoadMore
+                onRetry = currentOnLoadMore,
             )
         }
     }
@@ -174,7 +181,7 @@ private fun RefreshGridContent(
     loadMoreState: LoadMoreState,
     onLoadMore: () -> Unit,
     shouldTriggerLoadMore: (lastIndex: Int, totalCount: Int) -> Boolean,
-    content: LazyStaggeredGridScope.() -> Unit
+    content: LazyStaggeredGridScope.() -> Unit,
 ) {
     val actualGridState = gridState ?: rememberLazyStaggeredGridState()
     val currentOnLoadMore by rememberUpdatedState(onLoadMore)
@@ -184,9 +191,11 @@ private fun RefreshGridContent(
             if (lastVisibleItem != null) {
                 shouldTriggerLoadMore(
                     lastVisibleItem.index,
-                    actualGridState.layoutInfo.totalItemsCount
+                    actualGridState.layoutInfo.totalItemsCount,
                 )
-            } else false
+            } else {
+                false
+            }
         }
     }
 
@@ -197,19 +206,19 @@ private fun RefreshGridContent(
     }
 
     LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Fixed(2),
+        columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(SpacePaddingMedium),
         horizontalArrangement = Arrangement.spacedBy(SpacePaddingMedium),
         verticalItemSpacing = SpacePaddingMedium,
-        state = actualGridState
+        state = actualGridState,
     ) {
         content()
         item(span = StaggeredGridItemSpan.FullLine) {
             LoadMore(
                 modifier = Modifier.padding(horizontal = SpaceHorizontalXXLarge),
                 state = loadMoreState,
-                onRetry = currentOnLoadMore
+                onRetry = currentOnLoadMore,
             )
         }
     }
