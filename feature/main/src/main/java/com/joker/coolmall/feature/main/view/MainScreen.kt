@@ -1,24 +1,20 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.joker.coolmall.feature.main.view
 
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.exclude
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.joker.coolmall.core.designsystem.theme.AppTheme
-import com.joker.coolmall.feature.main.component.BottomNavigationBar
+import com.joker.coolmall.feature.main.component.MainNavigationScaffold
 import com.joker.coolmall.feature.main.model.TopLevelDestination
 import com.joker.coolmall.navigation.main.MainRoutes
 import kotlinx.coroutines.launch
@@ -44,7 +40,7 @@ internal fun MainRoute(
 
 /**
  * 主界面
- * 包含底部导航栏和四个主要页面（首页、分类、购物车、我的）
+ * 包含自适应导航栏和四个主要页面（首页、分类、购物车、我的）
  *
  * @param sharedTransitionScope 共享转场作用域
  * @param animatedContentScope 动画内容作用域
@@ -62,36 +58,23 @@ internal fun MainScreen(
 
     // 创建分页器状态
     val pageState = rememberPagerState(
-        initialPage = 0
+        initialPage = 0,
     ) {
         destinations.size
     }
 
-    Scaffold(
-        // 排除顶部导航栏边距
-        contentWindowInsets = ScaffoldDefaults
-            .contentWindowInsets
-            .exclude(WindowInsets.statusBars),
-        bottomBar = {
-            BottomNavigationBar(
-                destinations = destinations,
-                onNavigateToDestination = { index ->
-                    if (index in destinations.indices && index != pageState.currentPage) {
-                        scope.launch {
-                            pageState.scrollToPage(index)
-                        }
-                    }
-                },
-                currentPageIndex = pageState.currentPage,
-                modifier = Modifier
-            )
-        }
-    ) { paddingValues ->
+    MainNavigationScaffold(
+        currentPageIndex = pageState.currentPage,
+        onNavigateToDestination = { index ->
+            if (index != pageState.currentPage) {
+                scope.launch { pageState.scrollToPage(index) }
+            }
+        },
+    ) {
         MainScreenContentView(
             pageState = pageState,
-            paddingValues = paddingValues,
             sharedTransitionScope = sharedTransitionScope,
-            animatedContentScope = animatedContentScope
+            animatedContentScope = animatedContentScope,
         )
     }
 }
@@ -100,7 +83,6 @@ internal fun MainScreen(
  * 主界面内容视图
  *
  * @param pageState 分页器状态
- * @param paddingValues 内边距
  * @param sharedTransitionScope 共享转场作用域
  * @param animatedContentScope 动画内容作用域
  * @author Joker.X
@@ -109,41 +91,27 @@ internal fun MainScreen(
 @Composable
 private fun MainScreenContentView(
     pageState: PagerState,
-    paddingValues: PaddingValues,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedContentScope: AnimatedContentScope? = null,
 ) {
     HorizontalPager(
         state = pageState,
-        modifier = Modifier
-            .padding(paddingValues)
+        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
     ) { page: Int ->
         when (TopLevelDestination.entries[page]) {
             TopLevelDestination.HOME -> HomeRoute(
                 sharedTransitionScope = sharedTransitionScope,
-                animatedContentScope = animatedContentScope
+                animatedContentScope = animatedContentScope,
             )
 
             TopLevelDestination.CATEGORY -> CategoryRoute()
+
             TopLevelDestination.CART -> CartRoute(navKey = MainRoutes.Cart())
+
             TopLevelDestination.ME -> MeRoute(
                 sharedTransitionScope = sharedTransitionScope,
-                animatedContentScope = animatedContentScope
+                animatedContentScope = animatedContentScope,
             )
         }
-    }
-}
-
-/**
- * 主界面浅色主题预览
- *
- * @author Joker.X
- */
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Preview(showBackground = true)
-@Composable
-fun MainScreenPreview() {
-    AppTheme {
-        MainScreen()
     }
 }
