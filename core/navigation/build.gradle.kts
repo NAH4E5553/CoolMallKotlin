@@ -16,6 +16,8 @@ dependencies {
 
     // 数据模型（用于 NavigationResultKey 绑定具体实体，例如 Address）
     implementation(project(":core:model"))
+
+    testImplementation(libs.mockk)
 }
 
 android {
