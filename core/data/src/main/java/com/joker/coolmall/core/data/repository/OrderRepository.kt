@@ -4,19 +4,17 @@ import com.joker.coolmall.core.model.entity.Logistics
 import com.joker.coolmall.core.model.entity.Order
 import com.joker.coolmall.core.model.entity.OrderCount
 import com.joker.coolmall.core.model.request.CancelOrderRequest
-
 import com.joker.coolmall.core.model.request.CreateOrderRequest
-
 import com.joker.coolmall.core.model.request.OrderPageRequest
 import com.joker.coolmall.core.model.request.RefundOrderRequest
 import com.joker.coolmall.core.model.response.NetworkPageData
 import com.joker.coolmall.core.model.response.NetworkResponse
 import com.joker.coolmall.core.network.datasource.order.OrderNetworkDataSource
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import javax.inject.Inject
 
 /**
  * 订单相关仓库
@@ -24,9 +22,7 @@ import javax.inject.Inject
  * @param orderNetworkDataSource 订单网络数据源
  * @author Joker.X
  */
-class OrderRepository @Inject constructor(
-    private val orderNetworkDataSource: OrderNetworkDataSource
-) {
+class OrderRepository @Inject constructor(private val orderNetworkDataSource: OrderNetworkDataSource) {
 
     /**
      * 支付宝APP支付
@@ -57,10 +53,9 @@ class OrderRepository @Inject constructor(
      * @return 订单分页数据Flow
      * @author Joker.X
      */
-    fun getOrderPage(params: OrderPageRequest): Flow<NetworkResponse<NetworkPageData<Order>>> =
-        flow {
-            emit(orderNetworkDataSource.getOrderPage(params))
-        }.flowOn(Dispatchers.IO)
+    fun getOrderPage(params: OrderPageRequest): Flow<NetworkResponse<NetworkPageData<Order>>> = flow {
+        emit(orderNetworkDataSource.getOrderPage(params))
+    }.flowOn(Dispatchers.IO)
 
     /**
      * 创建订单
@@ -87,11 +82,12 @@ class OrderRepository @Inject constructor(
     /**
      * 获取用户订单统计
      *
+     * @param token 当前请求绑定的会话凭据
      * @return 订单统计Flow
      * @author Joker.X
      */
-    fun getUserOrderCount(): Flow<NetworkResponse<OrderCount>> = flow {
-        emit(orderNetworkDataSource.getUserOrderCount())
+    fun getUserOrderCount(token: String): Flow<NetworkResponse<OrderCount>> = flow {
+        emit(orderNetworkDataSource.getUserOrderCount(token))
     }.flowOn(Dispatchers.IO)
 
     /**

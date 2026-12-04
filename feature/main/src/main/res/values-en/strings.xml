@@ -31,6 +31,7 @@
     <!-- Personal Center -->
     <string name="not_logged_in">Not Logged In</string>
     <string name="click_to_login">Click to Login</string>
+    <string name="login_expired">Your session has expired. Please sign in again.</string>
     <string name="phone_number">Phone</string>
     <string name="member">Member</string>
     <string name="member_benefits">5 VIP Benefits!</string>

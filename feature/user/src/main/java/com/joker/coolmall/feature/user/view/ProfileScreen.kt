@@ -1,3 +1,5 @@
+@file:Suppress("ktlint:standard:function-naming")
+
 package com.joker.coolmall.feature.user.view
 
 import androidx.compose.animation.AnimatedContentScope
@@ -24,7 +26,7 @@ import com.joker.coolmall.core.designsystem.theme.SpaceHorizontalLarge
 import com.joker.coolmall.core.designsystem.theme.SpaceVerticalLarge
 import com.joker.coolmall.core.designsystem.theme.SpaceVerticalSmall
 import com.joker.coolmall.core.model.entity.User
-import com.joker.coolmall.navigation.navigateBack
+import com.joker.coolmall.core.navigation.user.UserRoutes
 import com.joker.coolmall.core.ui.component.image.SmallAvatar
 import com.joker.coolmall.core.ui.component.list.AppListItem
 import com.joker.coolmall.core.ui.component.scaffold.AppScaffold
@@ -33,6 +35,8 @@ import com.joker.coolmall.core.ui.component.text.TextType
 import com.joker.coolmall.core.ui.component.title.TitleWithLine
 import com.joker.coolmall.feature.user.R
 import com.joker.coolmall.feature.user.viewmodel.ProfileViewModel
+import com.joker.coolmall.navigation.navigate
+import com.joker.coolmall.navigation.navigateBack
 
 /**
  * 个人中心路由
@@ -47,13 +51,14 @@ import com.joker.coolmall.feature.user.viewmodel.ProfileViewModel
 internal fun ProfileRoute(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedContentScope: AnimatedContentScope? = null,
-    viewModel: ProfileViewModel = hiltViewModel()
+    viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     // 收集用户信息
     val userInfo by viewModel.userInfo.collectAsStateWithLifecycle()
 
     ProfileScreen(
         onLogoutClick = viewModel::logout,
+        onAvatarClick = { if (userInfo != null) navigate(UserRoutes.Avatar) },
         sharedTransitionScope = sharedTransitionScope,
         animatedContentScope = animatedContentScope,
         userInfo = userInfo,
@@ -72,6 +77,7 @@ internal fun ProfileRoute(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun ProfileScreen(
+    onAvatarClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedContentScope: AnimatedContentScope? = null,
@@ -80,9 +86,10 @@ internal fun ProfileScreen(
     AppScaffold(
         title = R.string.profile_title,
         useLargeTopBar = true,
-        onBackClick = { navigateBack() }
+        onBackClick = { navigateBack() },
     ) {
         ProfileContentView(
+            onAvatarClick = onAvatarClick,
             onLogoutClick = onLogoutClick,
             sharedTransitionScope = sharedTransitionScope,
             animatedContentScope = animatedContentScope,
@@ -103,18 +110,20 @@ internal fun ProfileScreen(
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun ProfileContentView(
+    onAvatarClick: () -> Unit,
     onLogoutClick: () -> Unit,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedContentScope: AnimatedContentScope? = null,
     userInfo: User? = null,
 ) {
     VerticalList(
-        modifier = Modifier.verticalScroll(rememberScrollState())
+        modifier = Modifier.verticalScroll(rememberScrollState()),
     ) {
         Card {
             AppListItem(
                 title = stringResource(R.string.avatar),
-                showArrow = false,
+                onClick = onAvatarClick,
+                showArrow = userInfo != null,
                 verticalPadding = SpaceVerticalSmall,
                 horizontalPadding = SpaceHorizontalLarge,
                 trailingContent = {
@@ -125,15 +134,15 @@ private fun ProfileContentView(
                                 with(sharedTransitionScope) {
                                     modifier.sharedElement(
                                         sharedContentState = rememberSharedContentState(key = "user_avatar"),
-                                        animatedVisibilityScope = animatedContentScope
+                                        animatedVisibilityScope = animatedContentScope,
                                     )
                                 }
                             } else {
                                 modifier
                             }
-                        }
+                        },
                     )
-                }
+                },
             )
 
             AppListItem(
@@ -145,15 +154,16 @@ private fun ProfileContentView(
                 trailingContent = {
                     AppText(
                         userInfo?.nickName ?: stringResource(R.string.not_set),
-                        type = TextType.TERTIARY
+                        type = TextType.TERTIARY,
                     )
-                }
+                },
             )
         }
 
         TitleWithLine(
-            text = stringResource(R.string.account_info), modifier = Modifier
-                .padding(top = SpaceVerticalSmall)
+            text = stringResource(R.string.account_info),
+            modifier = Modifier
+                .padding(top = SpaceVerticalSmall),
         )
 
         Card {
@@ -165,9 +175,9 @@ private fun ProfileContentView(
                 trailingContent = {
                     AppText(
                         userInfo?.phone ?: stringResource(R.string.not_bound),
-                        type = TextType.TERTIARY
+                        type = TextType.TERTIARY,
                     )
-                }
+                },
             )
 
             AppListItem(
@@ -179,15 +189,16 @@ private fun ProfileContentView(
                 trailingContent = {
                     AppText(
                         userInfo?.id?.toString() ?: stringResource(R.string.not_set),
-                        type = TextType.TERTIARY
+                        type = TextType.TERTIARY,
                     )
-                }
+                },
             )
         }
 
         TitleWithLine(
-            text = stringResource(R.string.social_account), modifier = Modifier
-                .padding(top = SpaceVerticalSmall)
+            text = stringResource(R.string.social_account),
+            modifier = Modifier
+                .padding(top = SpaceVerticalSmall),
         )
 
         Card {
@@ -199,9 +210,9 @@ private fun ProfileContentView(
                 trailingContent = {
                     AppText(
                         stringResource(R.string.go_bind),
-                        type = TextType.TERTIARY
+                        type = TextType.TERTIARY,
                     )
-                }
+                },
             )
 
             AppListItem(
@@ -213,43 +224,44 @@ private fun ProfileContentView(
                 trailingContent = {
                     AppText(
                         stringResource(R.string.bound),
-                        type = TextType.TERTIARY
+                        type = TextType.TERTIARY,
                     )
-                }
+                },
             )
         }
 
         TitleWithLine(
-            text = stringResource(R.string.security), modifier = Modifier
-                .padding(top = SpaceVerticalSmall)
+            text = stringResource(R.string.security),
+            modifier = Modifier
+                .padding(top = SpaceVerticalSmall),
         )
 
         Card {
             AppListItem(
                 title = stringResource(R.string.change_password),
                 horizontalPadding = SpaceHorizontalLarge,
-                verticalPadding = SpaceVerticalLarge
+                verticalPadding = SpaceVerticalLarge,
             )
 
             AppListItem(
                 title = stringResource(R.string.delete_account),
                 showDivider = false,
                 horizontalPadding = SpaceHorizontalLarge,
-                verticalPadding = SpaceVerticalLarge
+                verticalPadding = SpaceVerticalLarge,
             )
         }
 
         Card(
-            modifier = Modifier.clickable { onLogoutClick() }
+            modifier = Modifier.clickable { onLogoutClick() },
         ) {
             CenterBox(
                 padding = SpaceVerticalLarge,
-                fillMaxSize = false
+                fillMaxSize = false,
             ) {
                 AppText(
                     stringResource(R.string.logout),
                     type = TextType.ERROR,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
                 )
             }
         }

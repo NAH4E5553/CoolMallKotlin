@@ -77,7 +77,7 @@ interface OrderNetworkDataSource {
      * @return 订单统计信息响应
      * @author Joker.X
      */
-    suspend fun getUserOrderCount(): NetworkResponse<OrderCount>
+    suspend fun getUserOrderCount(token: String): NetworkResponse<OrderCount>
 
     /**
      * 获取订单物流信息

@@ -53,11 +53,13 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
                         val featurePath = featureMatch.groupValues[1].replace("/", ".")
                         "${libs.findVersion("namespace").get()}.$featurePath"
                     }
+
                     // core模块命名空间
                     coreMatch != null -> {
                         val corePath = coreMatch.groupValues[1].replace("/", ".")
                         "${libs.findVersion("namespace").get()}.$corePath"
                     }
+
                     // 其他模块命名空间
                     else -> {
                         val modulePath = project.path.removePrefix(":").replace(":", ".")
@@ -75,13 +77,13 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
                     create("dev") {
                         dimension = "env"
                         // 开发环境地址跟生产环境的地址暂时一样
-                        buildConfigField("String", "BASE_URL", "\"https://mall.dusksnow.top/app/\"")
+                        buildConfigField("String", "BASE_URL", "\"https://mall.tin-roof.xyz/app/\"")
 //                        buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8001/app/\"")
                         buildConfigField("Boolean", "DEBUG", "true")
                     }
                     create("prod") {
                         dimension = "env"
-                        buildConfigField("String", "BASE_URL", "\"https://mall.dusksnow.top/app/\"")
+                        buildConfigField("String", "BASE_URL", "\"https://mall.tin-roof.xyz/app/\"")
                         buildConfigField("Boolean", "DEBUG", "false")
                     }
                 }
@@ -91,7 +93,6 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
         }
     }
 }
-
 
 /**
  * 配置库模块的通用依赖

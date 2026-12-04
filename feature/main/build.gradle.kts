@@ -9,4 +9,7 @@ dependencies {
     // lottie 动画
     // https://airbnb.io/lottie/#/android-compose
     implementation(libs.lottie.compose)
+
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockk)
 }

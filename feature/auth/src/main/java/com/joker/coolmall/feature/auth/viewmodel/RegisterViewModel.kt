@@ -295,7 +295,7 @@ class RegisterViewModel @Inject constructor(
 
         // 验证验证码
         if (!ValidationUtil.isValidSmsCode(_verificationCode.value)) {
-            ToastUtils.showError(R.string.invalid_verification_code)
+            ToastUtils.showError(R.string.invalid_sms_code)
             return
         }
 

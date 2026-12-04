@@ -11,7 +11,9 @@ import com.joker.coolmall.core.model.response.NetworkPageData
 import com.joker.coolmall.core.model.response.NetworkResponse
 import com.joker.coolmall.core.network.base.BaseNetworkDataSource
 import com.joker.coolmall.core.network.service.OrderService
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import javax.inject.Inject
+import retrofit2.HttpException
 
 /**
  * 订单相关数据源实现类
@@ -20,9 +22,9 @@ import javax.inject.Inject
  * @param orderService 订单服务接口，用于发起实际的网络请求
  * @author Joker.X
  */
-class OrderNetworkDataSourceImpl @Inject constructor(
-    private val orderService: OrderService
-) : BaseNetworkDataSource(), OrderNetworkDataSource {
+class OrderNetworkDataSourceImpl @Inject constructor(private val orderService: OrderService) :
+    BaseNetworkDataSource(),
+    OrderNetworkDataSource {
 
     /**
      * 支付宝APP支付
@@ -31,9 +33,8 @@ class OrderNetworkDataSourceImpl @Inject constructor(
      * @return 支付参数响应数据
      * @author Joker.X
      */
-    override suspend fun alipayAppPay(params: Map<String, Long>): NetworkResponse<String> {
-        return orderService.alipayAppPay(params)
-    }
+    override suspend fun alipayAppPay(params: Map<String, Long>): NetworkResponse<String> =
+        orderService.alipayAppPay(params)
 
     /**
      * 修改订单
@@ -42,9 +43,7 @@ class OrderNetworkDataSourceImpl @Inject constructor(
      * @return 修改结果响应数据
      * @author Joker.X
      */
-    override suspend fun updateOrder(params: Any): NetworkResponse<Any> {
-        return orderService.updateOrder(params)
-    }
+    override suspend fun updateOrder(params: Any): NetworkResponse<Any> = orderService.updateOrder(params)
 
     /**
      * 申请订单退款
@@ -53,9 +52,8 @@ class OrderNetworkDataSourceImpl @Inject constructor(
      * @return 退款申请结果响应数据
      * @author Joker.X
      */
-    override suspend fun refundOrder(params: RefundOrderRequest): NetworkResponse<Boolean> {
-        return orderService.refundOrder(params)
-    }
+    override suspend fun refundOrder(params: RefundOrderRequest): NetworkResponse<Boolean> =
+        orderService.refundOrder(params)
 
     /**
      * 分页查询订单
@@ -64,9 +62,8 @@ class OrderNetworkDataSourceImpl @Inject constructor(
      * @return 订单分页列表响应数据
      * @author Joker.X
      */
-    override suspend fun getOrderPage(params: OrderPageRequest): NetworkResponse<NetworkPageData<Order>> {
-        return orderService.getOrderPage(params)
-    }
+    override suspend fun getOrderPage(params: OrderPageRequest): NetworkResponse<NetworkPageData<Order>> =
+        orderService.getOrderPage(params)
 
     /**
      * 创建订单
@@ -75,9 +72,8 @@ class OrderNetworkDataSourceImpl @Inject constructor(
      * @return 创建结果响应数据
      * @author Joker.X
      */
-    override suspend fun createOrder(params: CreateOrderRequest): NetworkResponse<Order> {
-        return orderService.createOrder(params)
-    }
+    override suspend fun createOrder(params: CreateOrderRequest): NetworkResponse<Order> =
+        orderService.createOrder(params)
 
     /**
      * 取消订单
@@ -86,9 +82,8 @@ class OrderNetworkDataSourceImpl @Inject constructor(
      * @return 取消结果响应数据
      * @author Joker.X
      */
-    override suspend fun cancelOrder(params: CancelOrderRequest): NetworkResponse<Boolean> {
-        return orderService.cancelOrder(params)
-    }
+    override suspend fun cancelOrder(params: CancelOrderRequest): NetworkResponse<Boolean> =
+        orderService.cancelOrder(params)
 
     /**
      * 获取用户订单统计
@@ -96,8 +91,12 @@ class OrderNetworkDataSourceImpl @Inject constructor(
      * @return 订单统计信息响应数据
      * @author Joker.X
      */
-    override suspend fun getUserOrderCount(): NetworkResponse<OrderCount> {
-        return orderService.getUserOrderCount()
+    override suspend fun getUserOrderCount(token: String): NetworkResponse<OrderCount> = try {
+        orderService.getUserOrderCount(token)
+    } catch (failure: HttpException) {
+        if (failure.code() != HTTP_UNAUTHORIZED) throw failure
+        failure.response()?.errorBody()?.close()
+        NetworkResponse(code = HTTP_UNAUTHORIZED)
     }
 
     /**
@@ -107,9 +106,8 @@ class OrderNetworkDataSourceImpl @Inject constructor(
      * @return 物流信息响应数据
      * @author Joker.X
      */
-    override suspend fun getOrderLogistics(orderId: Long): NetworkResponse<Logistics> {
-        return orderService.getOrderLogistics(orderId)
-    }
+    override suspend fun getOrderLogistics(orderId: Long): NetworkResponse<Logistics> =
+        orderService.getOrderLogistics(orderId)
 
     /**
      * 获取订单详情
@@ -118,9 +116,7 @@ class OrderNetworkDataSourceImpl @Inject constructor(
      * @return 订单详情响应数据
      * @author Joker.X
      */
-    override suspend fun getOrderInfo(id: Long): NetworkResponse<Order> {
-        return orderService.getOrderInfo(id)
-    }
+    override suspend fun getOrderInfo(id: Long): NetworkResponse<Order> = orderService.getOrderInfo(id)
 
     /**
      * 确认收货
@@ -129,7 +125,5 @@ class OrderNetworkDataSourceImpl @Inject constructor(
      * @return 确认结果响应数据
      * @author Joker.X
      */
-    override suspend fun confirmReceive(orderId: Long): NetworkResponse<Boolean> {
-        return orderService.confirmReceive(orderId)
-    }
+    override suspend fun confirmReceive(orderId: Long): NetworkResponse<Boolean> = orderService.confirmReceive(orderId)
 }

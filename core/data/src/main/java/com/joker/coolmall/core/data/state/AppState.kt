@@ -8,13 +8,17 @@ import com.joker.coolmall.core.model.entity.Auth
 import com.joker.coolmall.core.model.entity.User
 import com.joker.coolmall.result.ResultHandler
 import com.joker.coolmall.result.asResult
+import java.util.concurrent.atomic.AtomicLong
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
-import javax.inject.Singleton
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * 全局应用状态管理类
@@ -37,8 +41,12 @@ class AppState @Inject constructor(
     private val authStoreRepository: AuthStoreRepository,
     private val userInfoStoreRepository: UserInfoStoreRepository,
     private val userInfoRepository: UserInfoRepository,
-    @param:ApplicationScope private val applicationScope: CoroutineScope
+    @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) {
+    private val accountWrites = Mutex()
+    private val profileRefreshVersion = AtomicLong()
+    private var profileRefresh: Job? = null
+
     // 用户登录状态
     private val _isLoggedIn = MutableStateFlow(false)
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
@@ -72,7 +80,7 @@ class AppState @Inject constructor(
      *
      * @author Joker.X
      */
-    private suspend fun initializeState() {
+    private suspend fun initializeState() = accountWrites.withLock {
         // 获取认证信息
         val authData = authStoreRepository.getAuth()
         val loggedIn = authStoreRepository.isLoggedIn()
@@ -94,7 +102,7 @@ class AppState @Inject constructor(
      * @param user 用户信息
      * @author Joker.X
      */
-    suspend fun updateUserState(auth: Auth, user: User) {
+    suspend fun updateUserState(auth: Auth, user: User) = accountWrites.withLock {
         // 保存到本地存储
         authStoreRepository.saveAuth(auth)
         userInfoStoreRepository.saveUserInfo(user)
@@ -112,7 +120,15 @@ class AppState @Inject constructor(
      * @param user 新的用户信息
      * @author Joker.X
      */
-    suspend fun updateUserInfo(user: User) {
+    suspend fun updateUserInfo(user: User) = accountWrites.withLock { persistProfile(user) }
+
+    /** Commits a response only while the originating account still owns the session. */
+    suspend fun updateSessionProfile(expected: Auth, user: User) = accountWrites.withLock {
+        check(_auth.value === expected && _userId.value == user.id && _isLoggedIn.value)
+        persistProfile(user)
+    }
+
+    private suspend fun persistProfile(user: User) {
         // 保存到本地存储
         userInfoStoreRepository.saveUserInfo(user)
 
@@ -127,7 +143,7 @@ class AppState @Inject constructor(
      * @param auth 新的认证信息
      * @author Joker.X
      */
-    suspend fun updateAuth(auth: Auth) {
+    suspend fun updateAuth(auth: Auth) = accountWrites.withLock {
         // 保存到本地存储
         authStoreRepository.saveAuth(auth)
 
@@ -143,7 +159,16 @@ class AppState @Inject constructor(
      *
      * @author Joker.X
      */
-    suspend fun logout() {
+    suspend fun logout() = accountWrites.withLock { clearAccount() }
+
+    /** Clears the rejected session once, even if a newer login is racing its response. */
+    suspend fun expireSession(expected: Auth): Boolean = accountWrites.withLock {
+        if (_auth.value !== expected) return@withLock false
+        clearAccount()
+        true
+    }
+
+    private suspend fun clearAccount() {
         // 清除本地存储
         authStoreRepository.clearAuth()
         userInfoStoreRepository.clearUserInfo()
@@ -161,25 +186,35 @@ class AppState @Inject constructor(
      * @return 是否需要刷新token
      * @author Joker.X
      */
-    suspend fun shouldRefreshToken(): Boolean {
-        return authStoreRepository.shouldRefreshToken()
-    }
+    suspend fun shouldRefreshToken(): Boolean = authStoreRepository.shouldRefreshToken()
 
     /**
      * 从网络获取最新的用户信息并更新到状态
      *
      * @author Joker.X
      */
+    @Synchronized
     fun refreshUserInfo() {
         if (!_isLoggedIn.value) return
-        ResultHandler.handleResultWithData(
+        val session = _auth.value ?: return
+        val previous = _userInfo.value
+        val version = profileRefreshVersion.incrementAndGet()
+        profileRefresh?.cancel()
+        profileRefresh = ResultHandler.handleResultWithData(
             scope = applicationScope,
             flow = userInfoRepository.getPersonInfo().asResult(),
             onData = { data ->
                 applicationScope.launch {
-                    updateUserInfo(data)
+                    accountWrites.withLock {
+                        if (profileRefreshVersion.get() == version &&
+                            _auth.value === session && _userInfo.value === previous &&
+                            (_userId.value == 0L || _userId.value == data.id)
+                        ) {
+                            persistProfile(data)
+                        }
+                    }
                 }
-            }
+            },
         )
     }
 }
