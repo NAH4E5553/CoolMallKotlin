@@ -155,7 +155,16 @@ class AppState @Inject constructor(
      *
      * @author Joker.X
      */
-    suspend fun logout() = accountWrites.withLock {
+    suspend fun logout() = accountWrites.withLock { clearAccount() }
+
+    /** Clears the rejected session once, even if a newer login is racing its response. */
+    suspend fun expireSession(expected: Auth): Boolean = accountWrites.withLock {
+        if (_auth.value !== expected) return@withLock false
+        clearAccount()
+        true
+    }
+
+    private suspend fun clearAccount() {
         // 清除本地存储
         authStoreRepository.clearAuth()
         userInfoStoreRepository.clearUserInfo()

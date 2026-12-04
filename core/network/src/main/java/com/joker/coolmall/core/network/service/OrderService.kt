@@ -11,6 +11,7 @@ import com.joker.coolmall.core.model.response.NetworkPageData
 import com.joker.coolmall.core.model.response.NetworkResponse
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Query
 
@@ -88,7 +89,7 @@ interface OrderService {
      * @author Joker.X
      */
     @GET("order/info/userCount")
-    suspend fun getUserOrderCount(): NetworkResponse<OrderCount>
+    suspend fun getUserOrderCount(@Header("Authorization") token: String): NetworkResponse<OrderCount>
 
     /**
      * 获取订单物流信息

@@ -7,19 +7,25 @@ import com.joker.coolmall.core.common.base.viewmodel.BaseViewModel
 import com.joker.coolmall.core.data.repository.FootprintRepository
 import com.joker.coolmall.core.data.repository.OrderRepository
 import com.joker.coolmall.core.data.state.AppState
+import com.joker.coolmall.core.model.entity.Auth
 import com.joker.coolmall.core.model.entity.Footprint
 import com.joker.coolmall.core.model.entity.OrderCount
 import com.joker.coolmall.core.model.entity.User
+import com.joker.coolmall.core.util.toast.ToastUtils
+import com.joker.coolmall.feature.main.R
 import com.joker.coolmall.result.ResultHandler
 import com.joker.coolmall.result.asResult
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
+import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * 我的页面视图模型
@@ -32,36 +38,30 @@ import javax.inject.Inject
 class MeViewModel @Inject constructor(
     private val appState: AppState,
     footprintRepository: FootprintRepository,
-    private val orderRepository: OrderRepository
-) : BaseViewModel(), DefaultLifecycleObserver {
+    private val orderRepository: OrderRepository,
+) : BaseViewModel(),
+    DefaultLifecycleObserver {
 
     // 用户登录状态
     val isLoggedIn: StateFlow<Boolean> = appState.isLoggedIn
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = false
-        )
 
     // 用户信息
     val userInfo: StateFlow<User?> = appState.userInfo
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = null
-        )
 
     // 最新的8个足迹记录
     val recentFootprints: StateFlow<List<Footprint>> = footprintRepository.getRecentFootprints(8)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
+            initialValue = emptyList(),
         )
 
     // 订单统计数据
-    private val _orderCount = MutableStateFlow<OrderCount?>(null)
-    val orderCount: StateFlow<OrderCount?> = _orderCount.asStateFlow()
+    private val sessionOrderCount = MutableStateFlow<Pair<Auth, OrderCount>?>(null)
+    val orderCount: StateFlow<OrderCount?> = combine(appState.auth, sessionOrderCount) { session, count ->
+        count?.second?.takeIf { count.first === session }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), null)
+    private var orderCountRequest: Job? = null
 
     init {
         // 如果已登录但没有用户信息，则刷新用户信息
@@ -83,12 +83,38 @@ class MeViewModel @Inject constructor(
      * @author Joker.X
      */
     fun getUserOrderStatistics() {
-        // 只有已经登录了才去请求订单统计数据
-        if (!appState.isLoggedIn.value) return
-        ResultHandler.handleResultWithData(
+        val session = appState.auth.value ?: return
+        orderCountRequest?.cancel()
+        if (session.token.isBlank() || session.isExpired()) {
+            orderCountRequest = viewModelScope.launch { expireSession(session) }
+            return
+        }
+        if (!isLoggedIn.value) return
+        orderCountRequest = ResultHandler.handleResultWithData(
             scope = viewModelScope,
-            flow = orderRepository.getUserOrderCount().asResult(),
-            onData = { data -> _orderCount.value = data }
+            flow = orderRepository.getUserOrderCount(session.token)
+                .transform { response ->
+                    if (response.code == HTTP_UNAUTHORIZED) {
+                        expireSession(session)
+                    } else {
+                        emit(response)
+                    }
+                }
+                .asResult(),
+            showToast = false,
+            onData = { data ->
+                if (appState.auth.value === session) sessionOrderCount.value = session to data
+            },
+            onError = { message, _ ->
+                if (appState.auth.value === session) ToastUtils.showError(message)
+            },
         )
+    }
+
+    private suspend fun expireSession(session: Auth) {
+        if (appState.expireSession(session)) {
+            sessionOrderCount.value = null
+            ToastUtils.showError(R.string.login_expired)
+        }
     }
 }
