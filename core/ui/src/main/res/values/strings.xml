@@ -26,6 +26,8 @@
     <string name="refresh_refreshing">刷新中...</string>
     <string name="refresh_complete">刷新完成</string>
 
+    <string name="login_expired">登录已过期，请重新登录</string>
+
     <!-- Common Actions -->
     <string name="confirm">确定</string>
     <string name="cancel">取消</string>

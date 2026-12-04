@@ -11,8 +11,8 @@ import com.joker.coolmall.core.model.entity.Auth
 import com.joker.coolmall.core.model.entity.Footprint
 import com.joker.coolmall.core.model.entity.OrderCount
 import com.joker.coolmall.core.model.entity.User
+import com.joker.coolmall.core.ui.R
 import com.joker.coolmall.core.util.toast.ToastUtils
-import com.joker.coolmall.feature.main.R
 import com.joker.coolmall.result.ResultHandler
 import com.joker.coolmall.result.asResult
 import dagger.hilt.android.lifecycle.HiltViewModel

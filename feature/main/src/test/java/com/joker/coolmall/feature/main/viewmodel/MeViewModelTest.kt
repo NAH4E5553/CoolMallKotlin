@@ -7,8 +7,8 @@ import com.joker.coolmall.core.model.entity.Auth
 import com.joker.coolmall.core.model.entity.OrderCount
 import com.joker.coolmall.core.model.entity.User
 import com.joker.coolmall.core.model.response.NetworkResponse
+import com.joker.coolmall.core.ui.R
 import com.joker.coolmall.core.util.toast.ToastUtils
-import com.joker.coolmall.feature.main.R
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

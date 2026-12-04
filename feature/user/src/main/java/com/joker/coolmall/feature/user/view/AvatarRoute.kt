@@ -10,14 +10,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.joker.coolmall.core.data.repository.AvatarRepository
 import com.joker.coolmall.core.flutter.FlutterPage
+import com.joker.coolmall.core.navigation.user.UserRoutes
+import com.joker.coolmall.core.ui.R
+import com.joker.coolmall.core.util.toast.ToastUtils
 import com.joker.coolmall.feature.user.viewmodel.AvatarViewModel
 import com.joker.coolmall.navigation.navigateBack
+import com.joker.coolmall.navigation.navigateBackTo
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.UUID
@@ -56,6 +63,7 @@ private class PickerRequest {
 internal fun AvatarRoute(model: AvatarViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val picker = remember { PickerRequest() }
+    var sessionExpired by remember { mutableStateOf(false) }
     val album =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picker.result?.complete(it) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) {
@@ -68,7 +76,13 @@ internal fun AvatarRoute(model: AvatarViewModel = hiltViewModel()) {
     FlutterPage(
         route = "/profile/avatar",
         arguments = emptyMap(),
-        onClose = { navigateBack() },
+        onClose = {
+            if (sessionExpired) {
+                navigateBackTo(UserRoutes.Profile, inclusive = true)
+            } else {
+                navigateBack()
+            }
+        },
         onFailure = { navigateBack() },
         connect = { connection ->
             val directory = File(context.cacheDir, "avatar/${connection.id}-${UUID.randomUUID()}").apply { mkdirs() }
@@ -82,7 +96,14 @@ internal fun AvatarRoute(model: AvatarViewModel = hiltViewModel()) {
                     reply.error("busy", null, null)
                 } else {
                     work = connection.scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        respondToAvatarCall(reply) {
+                        respondToAvatarCall(
+                            reply,
+                            onSessionExpired = {
+                                sessionExpired = true
+                                ToastUtils.showError(R.string.login_expired)
+                                connection.close()
+                            },
+                        ) {
                             model.current()
                             when (call.method) {
                                 "current" -> reply.success(model.refresh())
@@ -147,13 +168,20 @@ internal fun AvatarRoute(model: AvatarViewModel = hiltViewModel()) {
     )
 }
 
-internal suspend fun respondToAvatarCall(reply: MethodChannel.Result, action: suspend () -> Unit) {
+internal suspend fun respondToAvatarCall(
+    reply: MethodChannel.Result,
+    onSessionExpired: () -> Unit,
+    action: suspend () -> Unit,
+) {
     try {
         currentCoroutineContext().ensureActive()
         action()
     } catch (cancelled: CancellationException) {
         reply.error("avatar_cancelled", null, null)
         throw cancelled
+    } catch (_: AvatarRepository.SessionExpired) {
+        onSessionExpired()
+        reply.error("avatar_session_expired", null, null)
     } catch (_: AvatarRepository.SessionUnavailable) {
         reply.error("avatar_session_unavailable", null, null)
     } catch (_: Exception) {
