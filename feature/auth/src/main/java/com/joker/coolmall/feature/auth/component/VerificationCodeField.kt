@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import com.joker.coolmall.core.designsystem.component.StartRow
 import com.joker.coolmall.core.designsystem.theme.ColorWarning
 import com.joker.coolmall.core.designsystem.theme.SpaceHorizontalXLarge
+import com.joker.coolmall.core.util.validation.ValidationUtil
 import com.joker.coolmall.feature.auth.R
 
 /**
@@ -35,6 +36,7 @@ import com.joker.coolmall.feature.auth.R
  * @param modifier 可选修饰符
  * @author Joker.X
  */
+@Suppress("ktlint:standard:function-naming")
 @Composable
 fun VerificationCodeField(
     verificationCode: String,
@@ -44,37 +46,36 @@ fun VerificationCodeField(
     placeholder: String = "",
     nextAction: ImeAction = ImeAction.Next,
     isPhoneValid: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     // 验证码输入框和发送按钮
     StartRow(modifier = modifier) {
         BasicTextField(
             value = verificationCode,
             onValueChange = { newValue ->
-                // 只允许输入数字且限制长度为4位
-                if (newValue.length <= 4 && (newValue.isEmpty() || newValue.all { it.isDigit() })) {
+                if (newValue.length <= ValidationUtil.SMS_CODE_LENGTH && newValue.all { it in '0'..'9' }) {
                     onVerificationCodeChange(newValue)
                 }
             },
             textStyle = TextStyle(
                 fontSize = 16.sp,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
             ),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Number,
-                imeAction = nextAction
+                imeAction = nextAction,
             ),
             singleLine = true,
             modifier = Modifier
                 .weight(1f)
-                .onFocusChanged { codeFieldFocused.value = it.isFocused }
+                .onFocusChanged { codeFieldFocused.value = it.isFocused },
         ) { innerTextField ->
             Box {
                 if (verificationCode.isEmpty()) {
                     Text(
                         text = placeholder.ifEmpty { stringResource(id = R.string.verification_code) },
                         color = Color.Gray,
-                        fontSize = 16.sp
+                        fontSize = 16.sp,
                     )
                 }
                 innerTextField()
@@ -87,10 +88,10 @@ fun VerificationCodeField(
             fontSize = 16.sp,
             modifier = Modifier
                 .padding(start = SpaceHorizontalXLarge)
-                .clickable(enabled = isPhoneValid, onClick = onSendVerificationCode)
+                .clickable(enabled = isPhoneValid, onClick = onSendVerificationCode),
         )
     }
 
     // 使用封装的底部线条组件
     FocusableDivider(focusState = codeFieldFocused)
-} 
+}

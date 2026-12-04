@@ -6,6 +6,7 @@ import com.joker.coolmall.core.model.entity.Captcha
 import com.joker.coolmall.core.model.response.NetworkResponse
 import com.joker.coolmall.core.util.storage.MMKVUtils
 import com.joker.coolmall.core.util.toast.ToastUtils
+import com.joker.coolmall.feature.auth.R
 import com.joker.coolmall.feature.auth.notification.VerificationCodeNotifier
 import io.mockk.every
 import io.mockk.just
@@ -16,6 +17,7 @@ import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -56,6 +58,28 @@ class SmsLoginViewModelTest {
     @After
     fun tearDown() {
         unmockkAll()
+    }
+
+    @Test
+    fun `login submits the complete six digit SMS code`() = runTest(mainDispatcherRule.dispatcher) {
+        val code = "091827"
+        val params = mapOf("phone" to VALID_PHONE, "smsCode" to code)
+        every { authRepository.loginByPhone(params) } returns
+            flowOf(NetworkResponse(code = 400, message = "test response"))
+        val viewModel = createViewModel()
+        viewModel.updatePhone(VALID_PHONE)
+
+        viewModel.updateVerificationCode(code.take(4))
+        assertFalse(viewModel.isLoginEnabled.first())
+        viewModel.login()
+        verify(exactly = 0) { authRepository.loginByPhone(any()) }
+        verify(exactly = 1) { ToastUtils.showError(R.string.invalid_sms_code) }
+
+        viewModel.updateVerificationCode(code)
+        assertTrue(viewModel.isLoginEnabled.first())
+        viewModel.login()
+        advanceUntilIdle()
+        verify(exactly = 1) { authRepository.loginByPhone(params) }
     }
 
     @Test
