@@ -8,9 +8,11 @@ import com.joker.coolmall.core.model.entity.Auth
 import com.joker.coolmall.core.model.entity.User
 import com.joker.coolmall.result.ResultHandler
 import com.joker.coolmall.result.asResult
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +44,8 @@ class AppState @Inject constructor(
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) {
     private val accountWrites = Mutex()
+    private val profileRefreshVersion = AtomicLong()
+    private var profileRefresh: Job? = null
 
     // 用户登录状态
     private val _isLoggedIn = MutableStateFlow(false)
@@ -189,17 +193,21 @@ class AppState @Inject constructor(
      *
      * @author Joker.X
      */
+    @Synchronized
     fun refreshUserInfo() {
         if (!_isLoggedIn.value) return
         val session = _auth.value ?: return
         val previous = _userInfo.value
-        ResultHandler.handleResultWithData(
+        val version = profileRefreshVersion.incrementAndGet()
+        profileRefresh?.cancel()
+        profileRefresh = ResultHandler.handleResultWithData(
             scope = applicationScope,
             flow = userInfoRepository.getPersonInfo().asResult(),
             onData = { data ->
                 applicationScope.launch {
                     accountWrites.withLock {
-                        if (_auth.value === session && _userInfo.value === previous &&
+                        if (profileRefreshVersion.get() == version &&
+                            _auth.value === session && _userInfo.value === previous &&
                             (_userId.value == 0L || _userId.value == data.id)
                         ) {
                             persistProfile(data)

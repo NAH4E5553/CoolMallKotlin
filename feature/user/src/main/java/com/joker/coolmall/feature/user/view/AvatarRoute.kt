@@ -14,15 +14,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.joker.coolmall.core.data.repository.AvatarRepository
 import com.joker.coolmall.core.flutter.FlutterPage
 import com.joker.coolmall.feature.user.viewmodel.AvatarViewModel
 import com.joker.coolmall.navigation.navigateBack
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -66,18 +71,18 @@ internal fun AvatarRoute(model: AvatarViewModel = hiltViewModel()) {
         onClose = { navigateBack() },
         onFailure = { navigateBack() },
         connect = { connection ->
-            val directory = File(context.cacheDir, "avatar/${connection.id}").apply { mkdirs() }
+            val directory = File(context.cacheDir, "avatar/${connection.id}-${UUID.randomUUID()}").apply { mkdirs() }
             val channel = MethodChannel(connection.messenger, "coolmall/avatar/${connection.id}")
             var work: Job? = null
             channel.setMethodCallHandler { call, reply ->
                 if (call.method == "close") {
                     reply.success(null)
                     connection.close()
-                } else if (work?.isActive == true) {
+                } else if (work?.isCompleted == false) {
                     reply.error("busy", null, null)
                 } else {
-                    work = connection.scope.launch {
-                        try {
+                    work = connection.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        respondToAvatarCall(reply) {
                             model.current()
                             when (call.method) {
                                 "current" -> reply.success(model.refresh())
@@ -129,10 +134,6 @@ internal fun AvatarRoute(model: AvatarViewModel = hiltViewModel()) {
 
                                 else -> reply.notImplemented()
                             }
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            reply.error("avatar_failed", null, null)
                         }
                     }
                 }
@@ -144,6 +145,20 @@ internal fun AvatarRoute(model: AvatarViewModel = hiltViewModel()) {
             }
         },
     )
+}
+
+internal suspend fun respondToAvatarCall(reply: MethodChannel.Result, action: suspend () -> Unit) {
+    try {
+        currentCoroutineContext().ensureActive()
+        action()
+    } catch (cancelled: CancellationException) {
+        reply.error("avatar_cancelled", null, null)
+        throw cancelled
+    } catch (_: AvatarRepository.SessionUnavailable) {
+        reply.error("avatar_session_unavailable", null, null)
+    } catch (_: Exception) {
+        reply.error("avatar_failed", null, null)
+    }
 }
 
 private fun avatarUri(context: Context, file: File): Uri =
@@ -160,20 +175,26 @@ private fun pngBytes(value: Any?): ByteArray {
 
 private suspend fun copyCandidate(context: Context, uri: Uri, directory: File): String = withContext(Dispatchers.IO) {
     val target = File(directory, "candidate")
-    requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
-        target.outputStream().use { out ->
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            var total = 0
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                total += read
-                require(total <= 32 * 1024 * 1024)
-                out.write(buffer, 0, read)
+    try {
+        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+            target.outputStream().use { out ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                var total = 0
+                while (true) {
+                    ensureActive()
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    total += read
+                    require(total <= 32 * 1024 * 1024)
+                    out.write(buffer, 0, read)
+                }
             }
         }
+        target.absolutePath
+    } catch (failure: Exception) {
+        target.delete()
+        throw failure
     }
-    target.absolutePath
 }
 
 private suspend fun savePhoto(context: Context, name: String, bytes: ByteArray, destination: Uri?): Boolean =

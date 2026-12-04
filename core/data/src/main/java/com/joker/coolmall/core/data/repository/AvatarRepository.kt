@@ -13,7 +13,13 @@ class AvatarRepository @Inject constructor(
 ) {
     class Editor internal constructor(internal val accountId: Long, internal val auth: Auth)
 
-    fun open(): Editor = Editor(accounts.userId.value, requireNotNull(accounts.auth.value)).also(::verify)
+    /** The editor cannot continue after logout or a change of account. */
+    class SessionUnavailable : IllegalStateException("Avatar editing session is no longer active")
+
+    fun open(): Editor {
+        val auth = accounts.auth.value ?: throw SessionUnavailable()
+        return Editor(accounts.userId.value, auth).also(::verify)
+    }
 
     fun current(editor: Editor): String? {
         verify(editor)
@@ -21,10 +27,11 @@ class AvatarRepository @Inject constructor(
     }
 
     private fun verify(editor: Editor) {
-        check(
-            editor.accountId > 0 && accounts.isLoggedIn.value &&
-                accounts.userId.value == editor.accountId && accounts.auth.value === editor.auth,
-        )
+        if (editor.accountId <= 0 || !accounts.isLoggedIn.value ||
+            accounts.userId.value != editor.accountId || accounts.auth.value !== editor.auth
+        ) {
+            throw SessionUnavailable()
+        }
     }
 
     suspend fun refresh(editor: Editor): String? {

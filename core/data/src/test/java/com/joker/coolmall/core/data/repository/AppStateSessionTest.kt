@@ -3,11 +3,17 @@ package com.joker.coolmall.core.data.repository
 import com.joker.coolmall.core.data.state.AppState
 import com.joker.coolmall.core.model.entity.Auth
 import com.joker.coolmall.core.model.entity.User
+import com.joker.coolmall.core.model.response.NetworkResponse
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -74,6 +80,48 @@ class AppStateSessionTest {
         assertFalse(state.isLoggedIn.value)
         coVerify(exactly = 1) { authStore.clearAuth() }
         coVerify(exactly = 1) { profileStore.clearUserInfo() }
+    }
+
+    @Test
+    fun latestProfileRefreshCancelsThePreviousRequest() = runTest {
+        val state = AppState(authStore, profileStore, profileRepository, backgroundScope)
+        val latest = profile.copy(nickName = "Current fixture")
+        var cancelled = false
+        every { profileRepository.getPersonInfo() } returnsMany listOf(
+            flow {
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled = true
+                }
+            },
+            flowOf(NetworkResponse(data = latest)),
+        )
+        state.updateUserState(firstAuth, profile)
+        state.refreshUserInfo()
+        runCurrent()
+        state.refreshUserInfo()
+        runCurrent()
+
+        assertTrue(cancelled)
+        assertEquals(latest, state.userInfo.value)
+        coVerify(exactly = 1) { profileStore.saveUserInfo(latest) }
+    }
+
+    @Test
+    fun inFlightRefreshCannotOverwriteAConfirmedAvatar() = runTest {
+        val state = AppState(authStore, profileStore, profileRepository, backgroundScope)
+        val response = CompletableDeferred<User>()
+        every { profileRepository.getPersonInfo() } returns flow { emit(NetworkResponse(data = response.await())) }
+        state.updateUserState(firstAuth, profile)
+        state.refreshUserInfo()
+        runCurrent()
+        val confirmed = profile.copy(avatarUrl = "https://example.invalid/confirmed.png")
+        state.updateSessionProfile(firstAuth, confirmed)
+        response.complete(profile.copy(nickName = "Stale fixture"))
+        runCurrent()
+
+        assertEquals(confirmed, state.userInfo.value)
     }
 
     @Test
