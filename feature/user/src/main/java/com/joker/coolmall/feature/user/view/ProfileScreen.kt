@@ -35,6 +35,7 @@ import com.joker.coolmall.core.ui.component.text.TextType
 import com.joker.coolmall.core.ui.component.title.TitleWithLine
 import com.joker.coolmall.feature.user.R
 import com.joker.coolmall.feature.user.viewmodel.ProfileViewModel
+import com.joker.coolmall.navigation.NavigationOptions
 import com.joker.coolmall.navigation.navigate
 import com.joker.coolmall.navigation.navigateBack
 
@@ -58,7 +59,11 @@ internal fun ProfileRoute(
 
     ProfileScreen(
         onLogoutClick = viewModel::logout,
-        onAvatarClick = { if (userInfo != null) navigate(UserRoutes.Avatar) },
+        onAvatarClick = {
+            if (userInfo != null) {
+                navigate(UserRoutes.Avatar, NavigationOptions(launchSingleTop = true))
+            }
+        },
         sharedTransitionScope = sharedTransitionScope,
         animatedContentScope = animatedContentScope,
         userInfo = userInfo,

@@ -5,7 +5,6 @@ plugins {
 
 android {
     namespace = "com.joker.coolmall.core.network"
-
 }
 dependencies {
     // 引入 model 模块
@@ -19,6 +18,8 @@ dependencies {
     implementation(libs.retrofit2.kotlinx.serialization.converter)
     implementation(libs.okhttp.logging)
     implementation(libs.timber)
+
+    testImplementation(libs.mockk)
 
     // 通过OkHttp的拦截器机制
     // 实现在应用通知栏显示网络请求功能

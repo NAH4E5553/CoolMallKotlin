@@ -26,6 +26,8 @@
     <string name="refresh_refreshing">Refreshing...</string>
     <string name="refresh_complete">Refresh Complete</string>
 
+    <string name="login_expired">Your session has expired. Please sign in again.</string>
+
     <!-- Common Actions -->
     <string name="confirm">Confirm</string>
     <string name="cancel">Cancel</string>

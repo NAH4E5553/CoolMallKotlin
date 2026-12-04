@@ -16,6 +16,9 @@ class AvatarRepository @Inject constructor(
     /** The editor cannot continue after logout or a change of account. */
     class SessionUnavailable : IllegalStateException("Avatar editing session is no longer active")
 
+    /** The account API rejected the editor's session and it was cleared. */
+    class SessionExpired : IllegalStateException("Avatar editing session has expired")
+
     fun open(): Editor {
         val auth = accounts.auth.value ?: throw SessionUnavailable()
         return Editor(accounts.userId.value, auth).also(::verify)
@@ -34,27 +37,34 @@ class AvatarRepository @Inject constructor(
         }
     }
 
-    suspend fun refresh(editor: Editor): String? {
-        verify(editor)
+    suspend fun refresh(editor: Editor): String? = withSession(editor) {
         val profile = network.profile(editor.auth.token)
         check(profile.id == editor.accountId)
         accounts.updateSessionProfile(editor.auth, profile)
-        return profile.avatarUrl
+        profile.avatarUrl
     }
 
-    suspend fun upload(editor: Editor, image: Uri): String {
-        verify(editor)
-        return network.upload(editor.auth.token, image).also { verify(editor) }
+    suspend fun upload(editor: Editor, image: Uri): String = withSession(editor) {
+        network.upload(editor.auth.token, image).also { verify(editor) }
     }
 
-    suspend fun commit(editor: Editor, url: String): String {
-        verify(editor)
+    suspend fun commit(editor: Editor, url: String): String = withSession(editor) {
         network.update(editor.auth.token, url)
         verify(editor)
         val profile = network.profile(editor.auth.token)
         verify(editor)
         check(profile.id == editor.accountId && profile.avatarUrl == url)
         accounts.updateSessionProfile(editor.auth, profile)
-        return url
+        url
+    }
+
+    private suspend fun <T> withSession(editor: Editor, action: suspend () -> T): T {
+        verify(editor)
+        return try {
+            action()
+        } catch (_: AvatarNetworkDataSource.SessionRejected) {
+            if (accounts.expireSession(editor.auth)) throw SessionExpired()
+            throw SessionUnavailable()
+        }
     }
 }

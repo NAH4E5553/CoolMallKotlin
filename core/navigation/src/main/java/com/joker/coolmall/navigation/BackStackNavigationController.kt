@@ -14,9 +14,7 @@ import androidx.navigation3.runtime.NavKey
 fun createBackStackNavigationController(
     backStack: NavBackStack<NavKey>,
     navigator: AppNavigator,
-): NavigationController {
-    return BackStackNavigationController(backStack = backStack, navigator = navigator)
-}
+): NavigationController = BackStackNavigationController(backStack = backStack, navigator = navigator)
 
 /**
  * 基于 BackStack 的导航控制器实现
@@ -50,6 +48,7 @@ private class BackStackNavigationController(
                 allowPopToEmpty = navOptions.allowPopToEmpty,
             )
         }
+        if (navOptions?.launchSingleTop == true && backStack.lastOrNull() == route) return
         backStack.add(route)
     }
 
@@ -96,11 +95,7 @@ private class BackStackNavigationController(
  * @param allowPopToEmpty 当目标路由是栈底时，是否允许清空整个返回栈
  * @author Joker.X
  */
-private fun NavBackStack<NavKey>.popUpTo(
-    route: NavKey,
-    inclusive: Boolean,
-    allowPopToEmpty: Boolean = false,
-) {
+private fun NavBackStack<NavKey>.popUpTo(route: NavKey, inclusive: Boolean, allowPopToEmpty: Boolean = false) {
     val targetIndex = indexOfLast { it == route }
     if (targetIndex == -1) return
 
