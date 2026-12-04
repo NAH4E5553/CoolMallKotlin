@@ -33,6 +33,9 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Keep the pinned CLI from replacing its npm package between OCR commands.
+      OCR_NO_UPDATE: "1"
 
     steps:
       - name: Review pull request
