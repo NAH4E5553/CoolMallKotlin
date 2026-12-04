@@ -8,6 +8,7 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.joker.coolmall.core.navigation.user.UserRoutes
 import com.joker.coolmall.feature.user.view.AddressDetailRoute
 import com.joker.coolmall.feature.user.view.AddressListRoute
+import com.joker.coolmall.feature.user.view.AvatarRoute
 import com.joker.coolmall.feature.user.view.FootprintRoute
 import com.joker.coolmall.feature.user.view.ProfileRoute
 
@@ -18,9 +19,8 @@ import com.joker.coolmall.feature.user.view.ProfileRoute
  * @author Joker.X
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
-fun EntryProviderScope<NavKey>.userGraph(
-    sharedTransitionScope: SharedTransitionScope,
-) {
+fun EntryProviderScope<NavKey>.userGraph(sharedTransitionScope: SharedTransitionScope) {
+    entry<UserRoutes.Avatar> { AvatarRoute() }
     entry<UserRoutes.Profile> {
         ProfileRoute(
             sharedTransitionScope = sharedTransitionScope,

@@ -17,6 +17,10 @@ object UserRoutes {
     @Serializable
     data object Profile : NavKey
 
+    /** Shared profile photo editor. */
+    @Serializable
+    data object Avatar : NavKey
+
     /**
      * 收货地址列表路由
      *
@@ -34,10 +38,7 @@ object UserRoutes {
      * @author Joker.X
      */
     @Serializable
-    data class AddressDetail(
-        val isEditMode: Boolean = false,
-        val addressId: Long = 0L
-    ) : NavKey
+    data class AddressDetail(val isEditMode: Boolean = false, val addressId: Long = 0L) : NavKey
 
     /**
      * 用户足迹路由

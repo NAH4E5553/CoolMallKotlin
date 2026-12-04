@@ -28,6 +28,7 @@ class RouteInterceptor {
      */
     private val loginRequiredRouteTypes: Set<KClass<out NavKey>> = setOf(
         UserRoutes.Profile::class,
+        UserRoutes.Avatar::class,
         UserRoutes.AddressList::class,
         UserRoutes.AddressDetail::class,
         OrderRoutes.List::class,
