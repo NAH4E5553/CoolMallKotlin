@@ -27,6 +27,9 @@ jobs:
     if: vars.OCR_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # Keep the pinned CLI from replacing its npm package between OCR commands.
+      OCR_NO_UPDATE: "1"
     outputs:
       artifact_name: open-code-review-history-${{ github.run_id }}
       base_sha: ${{ steps.pull-request.outputs.base_sha }}
@@ -150,6 +153,8 @@ jobs:
           ocr config set llm.model "$OCR_LLM_MODEL"
           ocr config set llm.use_anthropic "$use_anthropic"
           ocr config set llm.protocol "$protocol"
+          # Expand the token later, when the CLI runs this command.
+          # shellcheck disable=SC2016
           ocr config set llm.auth_token_cmd 'printf "%s" "$OCR_LLM_TOKEN"'
           ocr config set llm.extra_body '{"thinking":{"type":"disabled"}}'
           ocr config set language Chinese
