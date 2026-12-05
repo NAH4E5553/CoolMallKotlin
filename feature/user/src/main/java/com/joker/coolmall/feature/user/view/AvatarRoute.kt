@@ -75,7 +75,7 @@ internal fun AvatarRoute(model: AvatarViewModel = hiltViewModel()) {
         }
     FlutterPage(
         route = "/profile/avatar",
-        arguments = emptyMap(),
+        arguments = mapOf("cachedAvatarPreview" to true),
         onClose = {
             if (sessionExpired) {
                 navigateBackTo(UserRoutes.Profile, inclusive = true)
@@ -104,8 +104,10 @@ internal fun AvatarRoute(model: AvatarViewModel = hiltViewModel()) {
                                 connection.close()
                             },
                         ) {
-                            model.current()
+                            val current = model.current()
                             when (call.method) {
+                                "preview" -> reply.success(current)
+
                                 "current" -> reply.success(model.refresh())
 
                                 "pick" -> {
