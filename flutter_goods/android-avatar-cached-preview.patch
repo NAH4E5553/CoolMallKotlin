@@ -1,0 +1,199 @@
+diff --git a/lib/avatar/avatar_page.dart b/lib/avatar/avatar_page.dart
+index 42d0930..f9ba9be 100644
+--- a/lib/avatar/avatar_page.dart
++++ b/lib/avatar/avatar_page.dart
+@@ -10,8 +10,13 @@ import 'avatar_crop.dart';
+ import 'avatar_editor.dart';
+
+ class AvatarPage extends StatefulWidget {
+-  const AvatarPage({super.key, required this.containerId});
++  const AvatarPage({
++    super.key,
++    required this.containerId,
++    this.cachedPreview = false,
++  });
+   final String containerId;
++  final bool cachedPreview;
+   @override
+   State<AvatarPage> createState() => _AvatarPageState();
+ }
+@@ -52,17 +57,45 @@ class _AvatarPageState extends State<AvatarPage> {
+   @override
+   void initState() {
+     super.initState();
+-    load();
++    unawaited(open());
++  }
++
++  Future<void> open() async {
++    if (widget.cachedPreview) {
++      try {
++        final preview = await host.invokeMethod<String>('preview');
++        if (mounted && preview != null && preview.isNotEmpty) {
++          setState(() => url = preview);
++        }
++      } on PlatformException {
++        // Still request fresh account data when a cached preview is unavailable.
++      } on MissingPluginException {
++        // Older hosts can still load the avatar using the existing method.
++      }
++    }
++    if (mounted) await load();
+   }
+
+   Future<void> load() async {
++    if (!busy) setState(() => busy = true);
+     try {
+       final value = await host.invokeMethod<String>('current');
+-      if (mounted)
++      if (mounted) {
+         setState(() {
+           url = value;
+           loaded = true;
+         });
++      }
++    } on PlatformException catch (error) {
++      if (mounted) {
++        setState(() {
++          loaded = false;
++          if (error.code == 'avatar_session_expired' ||
++              error.code == 'avatar_session_unavailable') {
++            url = null;
++          }
++        });
++      }
+     } catch (_) {
+       if (mounted) setState(() => loaded = false);
+     } finally {
+@@ -159,6 +192,7 @@ class _AvatarPageState extends State<AvatarPage> {
+
+   @override
+   Widget build(BuildContext context) {
++    final hasPreview = url?.isNotEmpty ?? false;
+     final fallback = Center(
+       child: Icon(
+         Icons.person,
+@@ -193,7 +227,7 @@ class _AvatarPageState extends State<AvatarPage> {
+       ),
+       body: Stack(
+         children: [
+-          if (loaded)
++          if (loaded || hasPreview)
+             Center(
+               child: AspectRatio(
+                 aspectRatio: 1,
+@@ -212,7 +246,8 @@ class _AvatarPageState extends State<AvatarPage> {
+               ),
+             ),
+           if (!busy && !loaded)
+-            Center(
++            Align(
++              alignment: hasPreview ? Alignment.bottomCenter : Alignment.center,
+               child: TextButton(
+                 onPressed: load,
+                 child: Text(zh ? '重新加载头像' : 'Retry'),
+diff --git a/lib/main.dart b/lib/main.dart
+index 60c8e39..26d87b0 100644
+--- a/lib/main.dart
++++ b/lib/main.dart
+@@ -23,7 +23,12 @@ void main() {
+         final page = settings.name == '/goods/detail'
+             ? GoodsDetailPage(channelId: uniqueId)
+             : settings.name == '/profile/avatar'
+-            ? AvatarPage(containerId: uniqueId)
++            ? AvatarPage(
++                containerId: uniqueId,
++                cachedPreview:
++                    (settings.arguments as Map?)?['cachedAvatarPreview'] ==
++                    true,
++              )
+             : orderPageForRoute(settings, uniqueId);
+         if (page == null) return null;
+         // Navigation3 already animates the Android container.
+diff --git a/test/avatar_test.dart b/test/avatar_test.dart
+index d17c9ae..ebe1a46 100644
+--- a/test/avatar_test.dart
++++ b/test/avatar_test.dart
+@@ -1,12 +1,82 @@
++import 'dart:async';
+ import 'dart:math' as math;
+ import 'dart:ui' as ui;
+
+ import 'package:coolmall_goods/avatar/avatar_crop.dart';
++import 'package:coolmall_goods/avatar/avatar_page.dart';
++import 'package:flutter/material.dart';
+ import 'package:flutter/services.dart';
+ import 'package:flutter_test/flutter_test.dart';
+
+ void main() {
+   TestWidgetsFlutterBinding.ensureInitialized();
++  const channel = MethodChannel('coolmall/avatar/test');
++  const cachedUrl = 'https://example.com/cached-avatar.png';
++  const freshUrl = 'https://example.com/fresh-avatar.png';
++
++  Future<void> openAvatar(
++    WidgetTester tester,
++    Completer<String?> refresh, {
++    bool cachedPreview = true,
++  }) async {
++    final messenger =
++        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
++    messenger.setMockMethodCallHandler(channel, (call) {
++      if (call.method == 'preview' && cachedPreview) {
++        return Future.value(cachedUrl);
++      }
++      expect(call.method, 'current');
++      return refresh.future;
++    });
++    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
++    await tester.pumpWidget(
++      MaterialApp(
++        home: AvatarPage(containerId: 'test', cachedPreview: cachedPreview),
++      ),
++    );
++    await tester.pump();
++  }
++
++  String displayedUrl(WidgetTester tester) =>
++      (tester.widget<Image>(find.byType(Image)).image as NetworkImage).url;
++
++  testWidgets('shows the cached photo before the account refresh completes', (
++    tester,
++  ) async {
++    final refresh = Completer<String?>();
++    await openAvatar(tester, refresh);
++    expect(displayedUrl(tester), cachedUrl);
++    expect(
++      tester
++          .widget<PopupMenuButton<String>>(find.byType(PopupMenuButton<String>))
++          .enabled,
++      isFalse,
++    );
++
++    refresh.complete(freshUrl);
++    await tester.pumpAndSettle();
++    expect(displayedUrl(tester), freshUrl);
++  });
++
++  testWidgets('removes the cached photo when the account is rejected', (
++    tester,
++  ) async {
++    final refresh = Completer<String?>();
++    await openAvatar(tester, refresh);
++    expect(displayedUrl(tester), cachedUrl);
++
++    refresh.completeError(PlatformException(code: 'avatar_session_expired'));
++    await tester.pumpAndSettle();
++    expect(find.byType(Image), findsNothing);
++  });
++
++  testWidgets('an older host only needs to respond to current', (tester) async {
++    final refresh = Completer<String?>()..complete(freshUrl);
++    await openAvatar(tester, refresh, cachedPreview: false);
++    await tester.pumpAndSettle();
++    expect(displayedUrl(tester), freshUrl);
++  });
++
+   test('rotation and dragging cannot reveal empty corners', () {
+     final p = AvatarCropConstraints.clamp(
+       params: const AvatarCropParams(
